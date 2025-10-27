@@ -236,4 +236,4 @@ add_subdirectory(absl)
 #   #     PATTERN "testdata" EXCLUDE
 #   #   )
 # endif()  # ABSL_ENABLE_INSTALL
-  set_property(TARGET abseil_dll  PROPERTY FOLDER ${thridParty_IDE_FOLDER})
+ # set_property(TARGET abseil_dll  PROPERTY FOLDER ${thridParty_IDE_FOLDER})
