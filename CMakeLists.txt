@@ -1,239 +1,401 @@
-#
-# Copyright 2017 The Abseil Authors.
-#
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-#      https://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
-#
-
-# Most widely used distributions have cmake 3.5 or greater available as of March
-# 2019.  A notable exception is RHEL-7 (CentOS7).  You can install a current
-# version of CMake by first installing Extra Packages for Enterprise Linux
-# (https://fedoraproject.org/wiki/EPEL#Extra_Packages_for_Enterprise_Linux_.28EPEL.29)
-# and then issuing `yum install cmake3` on the command line.
-cmake_minimum_required(VERSION 2.8)
-
-# Compiler id for Apple Clang is now AppleClang.
-if (POLICY CMP0025)
-  cmake_policy(SET CMP0025 NEW)
-endif (POLICY CMP0025)
-
-# if command can use IN_LIST
-if (POLICY CMP0057)
-  cmake_policy(SET CMP0057 NEW)
-endif (POLICY CMP0057)
-
-# Project version variables are the empty string if version is unspecified
-if (POLICY CMP0048)
-  cmake_policy(SET CMP0048 NEW)
-endif (POLICY CMP0048)
-
-
-if (POLICY CMP0002 )
-  cmake_policy(SET CMP0002  NEW)
-endif (POLICY CMP0002 )
-
-# option() honor variables
-if (POLICY CMP0077)
-  cmake_policy(SET CMP0077 NEW)
-endif (POLICY CMP0077)
-
-# Allow the user to specify the MSVC runtime
-if (POLICY CMP0091)
-  cmake_policy(SET CMP0091 NEW)
-endif (POLICY CMP0091)
-
-# Set BUILD_TESTING to OFF by default.
-# This must come before the project() and include(CTest) lines.
-OPTION(BUILD_TESTING "Build tests" OFF)
-
-project(absl LANGUAGES CXX)
-include(CTest)
-
-# Output directory is correct by default for most build setups. However, when
-# building Abseil as a DLL, it is important to have the DLL in the same
-# directory as the executable using it. Thus, we put all executables in a single
-# /bin directory.
-set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
-
-# when absl is included as subproject (i.e. using add_subdirectory(abseil-cpp))
-# in the source tree of a project that uses it, install rules are disabled.
-if(NOT CMAKE_SOURCE_DIR STREQUAL PROJECT_SOURCE_DIR)
-  option(ABSL_ENABLE_INSTALL "Enable install rule" OFF)
-else()
-  option(ABSL_ENABLE_INSTALL "Enable install rule" ON)
+###
+### CMake settings
+###
+## Due to Mac OSX we need to keep compatibility with CMake 2.6
+# see http://www.cmake.org/Wiki/CMake_Policies
+cmake_minimum_required(VERSION 2.6)
+# see http://www.cmake.org/cmake/help/cmake-2-8-docs.html#policy:CMP0012
+if(POLICY CMP0012)
+	cmake_policy(SET CMP0012 OLD)
+endif()
+# see http://www.cmake.org/cmake/help/cmake-2-8-docs.html#policy:CMP0015
+if(POLICY CMP0015)
+	cmake_policy(SET CMP0015 OLD)
+endif()
+# see https://cmake.org/cmake/help/latest/policy/CMP0042.html
+if(POLICY CMP0042)
+	# Enable MACOSX_RPATH by default.
+	cmake_policy(SET CMP0042 NEW)
 endif()
 
-option(ABSL_PROPAGATE_CXX_STD
-  "Use CMake C++ standard meta features (e.g. cxx_std_11) that propagate to targets that link to Abseil"
-  OFF)  # TODO: Default to ON for CMake 3.8 and greater.
-if((${CMAKE_VERSION} VERSION_GREATER_EQUAL 3.8) AND (NOT ABSL_PROPAGATE_CXX_STD))
-  message(WARNING "A future Abseil release will default ABSL_PROPAGATE_CXX_STD to ON for CMake 3.8 and up. We recommend enabling this option to ensure your project still builds correctly.")
+include(CheckCXXCompilerFlag)
+
+
+###
+### Project settings
+###
+project(yaml_cpp)
+
+set(YAML_CPP_VERSION_MAJOR "0")
+set(YAML_CPP_VERSION_MINOR "6")
+set(YAML_CPP_VERSION_PATCH "0")
+set(YAML_CPP_VERSION "${YAML_CPP_VERSION_MAJOR}.${YAML_CPP_VERSION_MINOR}.${YAML_CPP_VERSION_PATCH}")
+
+#enable_testing()
+
+
+###
+### Project options
+###
+## Project stuff
+#option(YAML_CPP_BUILD_TESTS "Enable testing" ON)
+#option(YAML_CPP_BUILD_TOOLS "Enable parse tools" ON)
+#option(YAML_CPP_BUILD_CONTRIB "Enable contrib stuff in library" ON)
+
+## Build options
+# --> General
+# see http://www.cmake.org/cmake/help/cmake2.6docs.html#variable:BUILD_SHARED_LIBS
+#     http://www.cmake.org/cmake/help/cmake2.6docs.html#command:add_library
+#option(BUILD_SHARED_LIBS "Build Shared Libraries" OFF)
+
+# --> Apple
+#option(APPLE_UNIVERSAL_BIN "Apple: Build universal binary" OFF)
+
+# --> Microsoft Visual C++
+# see http://msdn.microsoft.com/en-us/library/aa278396(v=VS.60).aspx
+#     http://msdn.microsoft.com/en-us/library/2kzt1wy3(v=VS.71).aspx
+#option(MSVC_SHARED_RT "MSVC: Build with shared runtime libs (/MD)" ON)
+#option(MSVC_STHREADED_RT "MSVC: Build with single-threaded static runtime libs (/ML until VS .NET 2003)" OFF)
+
+###
+### Sources, headers, directories and libs
+###
+
+# From http://www.cmake.org/pipermail/cmake/2010-March/035992.html:
+# function to collect all the sources from sub-directories
+# into a single list
+#function(add_sources)
+#  get_property(is_defined GLOBAL PROPERTY SRCS_LIST DEFINED)
+#  if(NOT is_defined)
+#    define_property(GLOBAL PROPERTY SRCS_LIST
+#      BRIEF_DOCS "List of source files"
+#      FULL_DOCS "List of all source files in the entire project")
+#  endif()
+#  # make absolute paths
+#  set(SRCS)
+#  foreach(s IN LISTS ARGN)
+#    if(NOT IS_ABSOLUTE "${s}")
+#      get_filename_component(s "${s}" ABSOLUTE)
+#    endif()
+#    list(APPEND SRCS "${s}")
+#  endforeach()
+#  # append to global list
+#  set_property(GLOBAL APPEND PROPERTY SRCS_LIST "${SRCS}")
+#endfunction(add_sources)
+
+set(header_directory "include/yaml-cpp/")
+
+#file(GLOB sources "src/[a-zA-Z]*.cpp")
+#file(GLOB_RECURSE public_headers "include/yaml-cpp/[a-zA-Z]*.h")
+#file(GLOB private_headers "src/[a-zA-Z]*.h")
+#
+#if(YAML_CPP_BUILD_CONTRIB)
+#	file(GLOB contrib_sources "src/contrib/[a-zA-Z]*.cpp")
+#	file(GLOB contrib_public_headers "include/yaml-cpp/contrib/[a-zA-Z]*.h")
+#	file(GLOB contrib_private_headers "src/contrib/[a-zA-Z]*.h")
+#else()
+	add_definitions(-DYAML_CPP_NO_CONTRIB
+	#-DYAML_CPP_DLL
+	#-Dyaml_cpp_EXPORTS
+	)
+
+#endif()
+
+#set(library_sources
+#  ${sources}
+#  ${public_headers}
+#  ${private_headers}
+#  ${contrib_sources}
+#  ${contrib_public_headers}
+#  ${contrib_private_headers}
+#)
+#add_sources(${library_sources})
+
+if(VERBOSE)
+	message(STATUS "sources: ${sources}")
+	message(STATUS "public_headers: ${public_headers}")
+	message(STATUS "private_headers: ${private_headers}")
+	message(STATUS "contrib_sources: ${contrib_sources}")
+	message(STATUS "contrib_public_headers: ${contrib_public_headers}")
+	message(STATUS "contrib_private_headers: ${contrib_private_headers}")
 endif()
 
-list(APPEND CMAKE_MODULE_PATH
-  ${CMAKE_CURRENT_LIST_DIR}/CMake
-  ${CMAKE_CURRENT_LIST_DIR}/absl/copts
+include_directories(${YAML_CPP_SOURCE_DIR}/src)
+include_directories(${YAML_CPP_SOURCE_DIR}/include
+			
+			include
+			${header_directory}
 )
 
-include(CMakePackageConfigHelpers)
-include(GNUInstallDirs)
-include(AbseilDll)
-include(AbseilHelpers)
 
 
-##
-## Using absl targets
-##
-## all public absl targets are
-## exported with the absl:: prefix
-##
-## e.g absl::base absl::synchronization absl::strings ....
-##
-## DO NOT rely on the internal targets outside of the prefix
+file(GLOB all_src
+"src/*.h"
+"include/yaml-cpp/*.h"
+	 "src/*.cpp"
+)
 
 
-# include current path
-list(APPEND ABSL_COMMON_INCLUDE_DIRS ${CMAKE_CURRENT_SOURCE_DIR})
-message(CMAKE_CXX_COMPILER_ID = "${CMAKE_CXX_COMPILER_ID}")
-if("${CMAKE_CXX_COMPILER_ID}" MATCHES "Clang")
-  set(ABSL_USING_CLANG ON)
-else()
-  set(ABSL_USING_CLANG OFF)
-endif()
-
-# find dependencies
-## pthread
-find_package(Threads REQUIRED)
-
-include(CMakeDependentOption)
-
-option(ABSL_USE_EXTERNAL_GOOGLETEST
-  "If ON, Abseil will assume that the targets for GoogleTest are already provided by the including project. This makes sense when Abseil is used with add_subproject." OFF)
-
-cmake_dependent_option(ABSL_FIND_GOOGLETEST
-  "If ON, Abseil will use find_package(GTest) rather than assuming that GoogleTest is already provided by the including project."
-  ON
-  "ABSL_USE_EXTERNAL_GOOGLETEST"
-  OFF)
+add_library(${PROJECT_NAME} STATIC  ${all_src})
 
 
-option(ABSL_USE_GOOGLETEST_HEAD
-  "If ON, abseil will download HEAD from GoogleTest at config time." OFF)
+set(AllFile ${all_src})
+foreach(fileItem ${AllFile})       
+    # Get the directory of the source file
+    get_filename_component(PARENT_DIR "${fileItem}" DIRECTORY)
+	
+    # Remove common directory prefix to make the group
+    string(REPLACE "${CMAKE_CURRENT_SOURCE_DIR}" "" GROUP "${PARENT_DIR}")
+    # Make sure we are using windows slashes
+    string(REPLACE "/" "\\" GROUP "${GROUP}")
+	#message(status   "---> fileItem = ${fileItem}     GROUP ---->  ${GROUP}")
+    # Group into "Source Files" and "Header Files"
+    set(GROUP "${GROUP}")
+    source_group("${GROUP}" FILES "${fileItem}")
+endforeach()
 
-set(ABSL_GOOGLETEST_DOWNLOAD_URL "" CACHE STRING "If set, download GoogleTest from this URL")
+# ###
+# ### General compilation settings
+# ###
+# set(yaml_c_flags ${CMAKE_C_FLAGS})
+# set(yaml_cxx_flags ${CMAKE_CXX_FLAGS})
 
-set(ABSL_LOCAL_GOOGLETEST_DIR "/usr/src/googletest" CACHE PATH
-  "If ABSL_USE_GOOGLETEST_HEAD is OFF and ABSL_GOOGLETEST_URL is not set, specifies the directory of a local GoogleTest checkout."
-  )
+# if(BUILD_SHARED_LIBS)
+# 	set(LABEL_SUFFIX "shared")
+# else()
+# 	set(LABEL_SUFFIX "static")
+# endif()
 
-if(BUILD_TESTING)
-  ## check targets
-  if (ABSL_USE_EXTERNAL_GOOGLETEST)
-    if (ABSL_FIND_GOOGLETEST)
-      find_package(GTest REQUIRED)
-    else()
-      if (NOT TARGET gtest AND NOT TARGET GTest::gtest)
-        message(FATAL_ERROR "ABSL_USE_EXTERNAL_GOOGLETEST is ON and ABSL_FIND_GOOGLETEST is OFF, which means that the top-level project must build the Google Test project. However, the target gtest was not found.")
-      endif()
-    endif()
-  else()
-    set(absl_gtest_build_dir ${CMAKE_BINARY_DIR}/googletest-build)
-    if(ABSL_USE_GOOGLETEST_HEAD AND ABSL_GOOGLETEST_DOWNLOAD_URL)
-      message(FATAL_ERROR "Do not set both ABSL_USE_GOOGLETEST_HEAD and ABSL_GOOGLETEST_DOWNLOAD_URL")
-    endif()
-    if(ABSL_USE_GOOGLETEST_HEAD)
-      set(absl_gtest_download_url "https://github.com/google/googletest/archive/master.zip")
-    elseif(ABSL_GOOGLETEST_DOWNLOAD_URL)
-      set(absl_gtest_download_url ${ABSL_GOOGLETEST_DOWNLOAD_URL})
-    endif()
-    if(absl_gtest_download_url)
-      set(absl_gtest_src_dir ${CMAKE_BINARY_DIR}/googletest-src)
-    else()
-      set(absl_gtest_src_dir ${ABSL_LOCAL_GOOGLETEST_DIR})
-    endif()
-    include(CMake/Googletest/DownloadGTest.cmake)
-  endif()
+# if(APPLE)
+# 	if(APPLE_UNIVERSAL_BIN)
+# 		set(CMAKE_OSX_ARCHITECTURES ppc;i386)
+# 	endif()
+# endif()
 
-  if (NOT ABSL_FIND_GOOGLETEST)
-    # When Google Test is included directly rather than through find_package, the aliases are missing.
-    add_library(GTest::gtest_main ALIAS gtest_main)
-    add_library(GTest::gtest ALIAS gtest)
-    add_library(GTest::gmock ALIAS gmock)
-  endif()
+# if(IPHONE)
+# 	set(CMAKE_OSX_SYSROOT "iphoneos4.2")
+# 	set(CMAKE_OSX_ARCHITECTURES "armv6;armv7")
+# endif()
 
-  check_target(GTest::gtest)
-  check_target(GTest::gtest_main)
-  check_target(GTest::gmock)
-  check_target(GTest::gmock_main)
+# if(WIN32)
+# 	if(BUILD_SHARED_LIBS)
+# 		add_definitions(-D${PROJECT_NAME}_DLL)	# use or build Windows DLL
+# 	endif()
+# 	if(CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT)
+# 		set(CMAKE_INSTALL_PREFIX "C:/")
+# 	endif()
+# endif()
 
-  list(APPEND ABSL_TEST_COMMON_LIBRARIES
-    GTest::gtest_main
-    GTest::gtest
-    GTest::gmock
-    ${CMAKE_THREAD_LIBS_INIT}
-  )
-endif()
+# # GCC or Clang or Intel Compiler specialities
+# if(CMAKE_CXX_COMPILER_ID MATCHES "GNU" OR
+#    CMAKE_CXX_COMPILER_ID MATCHES "Clang" OR
+#    CMAKE_CXX_COMPILER_ID MATCHES "Intel")
 
-add_subdirectory(absl)
+# 	### General stuff
+# 	if(WIN32)
+# 		set(CMAKE_SHARED_LIBRARY_PREFIX "")	# DLLs do not have a "lib" prefix
+# 		set(CMAKE_IMPORT_LIBRARY_PREFIX "")	# same for DLL import libs
+# 		set(CMAKE_LINK_DEF_FILE_FLAG "")	# CMake workaround (2.8.3)
+# 	endif()
 
-# if(ABSL_ENABLE_INSTALL)
-#   # absl:lts-remove-begin(system installation is supported for LTS releases)
-#   # We don't support system-wide installation
-#   list(APPEND SYSTEM_INSTALL_DIRS "/usr/local" "/usr" "/opt/" "/opt/local" "c:/Program Files/${PROJECT_NAME}")
-#   if(NOT DEFINED CMAKE_INSTALL_PREFIX OR CMAKE_INSTALL_PREFIX IN_LIST SYSTEM_INSTALL_DIRS)
-#     message(WARNING "\
-#   The default and system-level install directories are unsupported except in LTS \
-#   releases of Abseil.  Please set CMAKE_INSTALL_PREFIX to install Abseil in your \
-#   source or build tree directly.\
-#     ")
-#   endif()
-#   # absl:lts-remove-end
+# 	### Project stuff
+# 	if(NOT CMAKE_CONFIGURATION_TYPES AND NOT CMAKE_BUILD_TYPE)
+# 		set(CMAKE_BUILD_TYPE Release)
+# 	endif()
+# 	#
+# 	set(CMAKE_CXX_FLAGS_RELEASE "-O2")
+# 	set(CMAKE_CXX_FLAGS_RELWITHDEBINFO "-O2 -g")
+# 	set(CMAKE_CXX_FLAGS_DEBUG "-g")
+# 	set(CMAKE_CXX_FLAGS_MINSIZEREL "-Os")
+# 	#
+# 	set(GCC_EXTRA_OPTIONS "")
+# 	#
+# 	if(BUILD_SHARED_LIBS)
+# 		set(GCC_EXTRA_OPTIONS "${GCC_EXTRA_OPTIONS} -fPIC")
+# 	endif()
+# 	#
+# 	set(FLAG_TESTED "-Wextra")
+# 	check_cxx_compiler_flag(${FLAG_TESTED} FLAG_WEXTRA)
+# 	if(FLAG_WEXTRA)
+# 		set(GCC_EXTRA_OPTIONS "${GCC_EXTRA_OPTIONS} ${FLAG_TESTED}")
+# 	endif()
+# 	#
+# 	set(yaml_cxx_flags "-Wall ${GCC_EXTRA_OPTIONS} -pedantic -Wno-long-long -std=c++11 ${yaml_cxx_flags}")
 
-#   # install as a subdirectory only
-#   install(EXPORT ${PROJECT_NAME}Targets
-#     NAMESPACE absl::
-#     DESTINATION "${CMAKE_INSTALL_LIBDIR}/cmake/${PROJECT_NAME}"
-#   )
+# 	### Make specific
+# 	if(${CMAKE_BUILD_TOOL} MATCHES make OR ${CMAKE_BUILD_TOOL} MATCHES gmake)
+# 		add_custom_target(debuggable $(MAKE) clean
+# 			COMMAND ${CMAKE_COMMAND} -DCMAKE_BUILD_TYPE=Debug ${CMAKE_SOURCE_DIR}
+# 			COMMENT "Adjusting settings for debug compilation"
+# 			VERBATIM)
+# 		add_custom_target(releasable $(MAKE) clean
+# 			COMMAND ${CMAKE_COMMAND} -DCMAKE_BUILD_TYPE=Release ${CMAKE_SOURCE_DIR}
+# 			COMMENT "Adjusting settings for release compilation"
+# 			VERBATIM)
+# 	endif()
+# endif()
 
-#   configure_package_config_file(
-#     CMake/abslConfig.cmake.in
-#     "${PROJECT_BINARY_DIR}/${PROJECT_NAME}Config.cmake"
-#     INSTALL_DESTINATION "${CMAKE_INSTALL_LIBDIR}/cmake/${PROJECT_NAME}"
-#   )
-#   install(FILES "${PROJECT_BINARY_DIR}/${PROJECT_NAME}Config.cmake"
-#     DESTINATION "${CMAKE_INSTALL_LIBDIR}/cmake/${PROJECT_NAME}"
-#   )
+# # Microsoft VisualC++ specialities
+# if(MSVC)
+# 	### General stuff
+# 	# a) Change MSVC runtime library settings (/MD[d], /MT[d], /ML[d] (single-threaded until VS 2003))
+# 	#    plus set lib suffix for later use and project label accordingly
+# 	# see http://msdn.microsoft.com/en-us/library/aa278396(v=VS.60).aspx
+# 	#     http://msdn.microsoft.com/en-us/library/2kzt1wy3(v=VS.71).aspx
+# 	set(LIB_RT_SUFFIX "md")	# CMake defaults to /MD for MSVC
+# 	set(LIB_RT_OPTION "/MD")
+# 	#
+# 	if(NOT MSVC_SHARED_RT)	# User wants to have static runtime libraries (/MT, /ML)
+# 		if(MSVC_STHREADED_RT)	# User wants to have old single-threaded static runtime libraries
+# 			set(LIB_RT_SUFFIX "ml")
+# 			set(LIB_RT_OPTION "/ML")
+# 			if(NOT ${MSVC_VERSION} LESS 1400)
+# 				message(FATAL_ERROR "Single-threaded static runtime libraries (/ML) only available until VS .NET 2003 (7.1).")
+# 			endif()
+# 		else()
+# 			set(LIB_RT_SUFFIX "mt")
+# 			set(LIB_RT_OPTION "/MT")
+# 		endif()
 
-#   # Abseil only has a version in LTS releases.  This mechanism is accomplished
-#   # Abseil's internal Copybara (https://github.com/google/copybara) workflows and
-#   # isn't visible in the CMake buildsystem itself.
-#   if(absl_VERSION)
-#     write_basic_package_version_file(
-#       "${PROJECT_BINARY_DIR}/${PROJECT_NAME}ConfigVersion.cmake"
-#       COMPATIBILITY ExactVersion
-#     )
+# 		# correct linker options
+# 		foreach(flag_var  CMAKE_C_FLAGS  CMAKE_CXX_FLAGS)
+# 			foreach(config_name  ""  DEBUG  RELEASE  MINSIZEREL  RELWITHDEBINFO)
+# 				set(var_name "${flag_var}")
+# 				if(NOT "${config_name}" STREQUAL "")
+# 					set(var_name "${var_name}_${config_name}")
+# 				endif()
+# 				string(REPLACE "/MD" "${LIB_RT_OPTION}" ${var_name} "${${var_name}}")
+# 				set(${var_name} "${${var_name}}" CACHE STRING "" FORCE)
+# 			endforeach()
+# 		endforeach()
+# 	endif()
+# 	#
+# 	set(LABEL_SUFFIX "${LABEL_SUFFIX} ${LIB_RT_SUFFIX}")
 
-#     install(FILES "${PROJECT_BINARY_DIR}/${PROJECT_NAME}ConfigVersion.cmake"
-#       DESTINATION "${CMAKE_INSTALL_LIBDIR}/cmake/${PROJECT_NAME}"
-#     )
-#   endif()  # absl_VERSION
+# 	# b) Change prefix for static libraries
+# 	set(CMAKE_STATIC_LIBRARY_PREFIX "lib")	# to distinguish static libraries from DLL import libs
 
-#   # install(DIRECTORY absl
-#   #   DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
-#   #   FILES_MATCHING
-#   #     PATTERN "*.inc"
-#   #     PATTERN "*.h"
-#   #     PATTERN "copts" EXCLUDE
-#   #     PATTERN "testdata" EXCLUDE
-#   #   )
-# endif()  # ABSL_ENABLE_INSTALL
- # set_property(TARGET abseil_dll  PROPERTY FOLDER ${thridParty_IDE_FOLDER})
+# 	# c) Correct suffixes for static libraries
+# 	if(NOT BUILD_SHARED_LIBS)
+# 		### General stuff
+# 		set(LIB_TARGET_SUFFIX "${LIB_SUFFIX}${LIB_RT_SUFFIX}")
+# 	endif()
+
+# 	### Project stuff
+# 	# /W3 = set warning level; see http://msdn.microsoft.com/en-us/library/thxezb7y.aspx
+# 	# /wd4127 = disable warning C4127 "conditional expression is constant"; see http://msdn.microsoft.com/en-us/library/6t66728h.aspx
+# 	# /wd4355 = disable warning C4355 "'this' : used in base member initializer list"; http://msdn.microsoft.com/en-us/library/3c594ae3.aspx
+# 	set(yaml_cxx_flags "/W3 /wd4127 /wd4355 ${yaml_cxx_flags}")
+# endif()
+
+
+# ###
+# ### General install settings
+# ###
+# set(INCLUDE_INSTALL_ROOT_DIR include)
+
+# set(INCLUDE_INSTALL_DIR ${INCLUDE_INSTALL_ROOT_DIR}/yaml-cpp)
+# set(LIB_INSTALL_DIR "lib${LIB_SUFFIX}")
+
+# set(_INSTALL_DESTINATIONS
+# 	RUNTIME DESTINATION bin
+# 	LIBRARY DESTINATION ${LIB_INSTALL_DIR}
+# 	ARCHIVE DESTINATION ${LIB_INSTALL_DIR}
+# )
+
+
+# ###
+# ### Library
+# ###
+# add_library(yaml-cpp ${library_sources})
+# set_target_properties(yaml-cpp PROPERTIES
+#   COMPILE_FLAGS "${yaml_c_flags} ${yaml_cxx_flags}"
+# )
+
+# set_target_properties(yaml-cpp PROPERTIES
+# 	VERSION "${YAML_CPP_VERSION}"
+# 	SOVERSION "${YAML_CPP_VERSION_MAJOR}.${YAML_CPP_VERSION_MINOR}"
+# 	PROJECT_LABEL "yaml-cpp ${LABEL_SUFFIX}"
+# )
+
+# if(IPHONE)
+# 	set_target_properties(yaml-cpp PROPERTIES
+# 		XCODE_ATTRIBUTE_IPHONEOS_DEPLOYMENT_TARGET "3.0"
+# 	)
+# endif()
+
+# if(MSVC)
+# 	if(NOT BUILD_SHARED_LIBS)
+# 		# correct library names
+# 		set_target_properties(yaml-cpp PROPERTIES
+# 			DEBUG_POSTFIX "${LIB_TARGET_SUFFIX}d"
+# 			RELEASE_POSTFIX "${LIB_TARGET_SUFFIX}"
+# 			MINSIZEREL_POSTFIX "${LIB_TARGET_SUFFIX}"
+# 			RELWITHDEBINFO_POSTFIX "${LIB_TARGET_SUFFIX}"
+# 		)
+# 	endif()
+# endif()
+
+# install(TARGETS yaml-cpp EXPORT yaml-cpp-targets ${_INSTALL_DESTINATIONS})
+# install(
+# 	DIRECTORY ${header_directory}
+# 	DESTINATION ${INCLUDE_INSTALL_DIR}
+# 	FILES_MATCHING PATTERN "*.h"
+# )
+
+# export(
+#     TARGETS yaml-cpp
+#     FILE "${PROJECT_BINARY_DIR}/yaml-cpp-targets.cmake")
+# export(PACKAGE yaml-cpp)
+# set(EXPORT_TARGETS yaml-cpp CACHE INTERNAL "export targets")
+
+# set(CONFIG_INCLUDE_DIRS "${YAML_CPP_SOURCE_DIR}/include")
+# configure_file(${CMAKE_CURRENT_SOURCE_DIR}/yaml-cpp-config.cmake.in
+# 	"${PROJECT_BINARY_DIR}/yaml-cpp-config.cmake" @ONLY)
+
+# if(WIN32 AND NOT CYGWIN)
+# 	set(INSTALL_CMAKE_DIR CMake)
+# else()
+# 	set(INSTALL_CMAKE_DIR ${LIB_INSTALL_DIR}/cmake/yaml-cpp)
+# endif()
+
+# file(RELATIVE_PATH REL_INCLUDE_DIR "${CMAKE_INSTALL_PREFIX}/${INSTALL_CMAKE_DIR}" "${CMAKE_INSTALL_PREFIX}/${INCLUDE_INSTALL_ROOT_DIR}")
+# set(CONFIG_INCLUDE_DIRS "\${YAML_CPP_CMAKE_DIR}/${REL_INCLUDE_DIR}")
+# configure_file(${CMAKE_CURRENT_SOURCE_DIR}/yaml-cpp-config.cmake.in
+# 	"${PROJECT_BINARY_DIR}${CMAKE_FILES_DIRECTORY}/yaml-cpp-config.cmake" @ONLY)
+
+# configure_file(${CMAKE_CURRENT_SOURCE_DIR}/yaml-cpp-config-version.cmake.in
+# 	"${PROJECT_BINARY_DIR}/yaml-cpp-config-version.cmake" @ONLY)
+
+# install(FILES
+# 	"${PROJECT_BINARY_DIR}${CMAKE_FILES_DIRECTORY}/yaml-cpp-config.cmake"
+# 	"${PROJECT_BINARY_DIR}/yaml-cpp-config-version.cmake"
+# 	DESTINATION "${INSTALL_CMAKE_DIR}" COMPONENT dev)
+# install(EXPORT yaml-cpp-targets DESTINATION ${INSTALL_CMAKE_DIR})
+
+# if(UNIX)
+# 	set(PC_FILE ${CMAKE_BINARY_DIR}/yaml-cpp.pc)
+# 	configure_file("yaml-cpp.pc.cmake" ${PC_FILE} @ONLY)
+# 	install(FILES ${PC_FILE} DESTINATION ${LIB_INSTALL_DIR}/pkgconfig)
+# endif()
+
+
+# ###
+# ### Extras
+# ###
+# if(YAML_CPP_BUILD_TESTS)
+# 	add_subdirectory(test)
+# endif()
+# if(YAML_CPP_BUILD_TOOLS)
+# 	add_subdirectory(util)
+# endif()
+
+# ### Formatting
+# get_property(all_sources GLOBAL PROPERTY SRCS_LIST)
+# add_custom_target(format
+# 	COMMAND clang-format --style=file -i ${all_sources}
+# 	COMMENT "Running clang-format"
+# 	VERBATIM)
+
+
+set_property(TARGET ${PROJECT_NAME}  PROPERTY FOLDER ${thridParty_IDE_FOLDER})
